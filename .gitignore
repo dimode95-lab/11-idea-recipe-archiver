@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+recipes/
+recipes-smoke/
+screenshots/
+*.log
+debug_claude_response.txt
+
+# --- added for GitHub publish ---
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+.venv/
+venv/
+.DS_Store

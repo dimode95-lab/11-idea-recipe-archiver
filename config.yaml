@@ -1,0 +1,11 @@
+# recipe-archiver 설정
+output_dir: recipes          # MD 저장 폴더
+sub_langs: [ko, en]          # 자막 언어 우선순위
+claude_mode: cli             # cli(Claude Code Max) | mock(드라이런) | off(원문만)
+claude_retries: 1            # JSON 파싱 실패 시 재시도 횟수
+claude_cmd: claude           # 자동 탐지 실패 시 전체 경로 (예: C:\Users\dimod\AppData\Roaming\npm\claude.cmd)
+claude_model: claude-sonnet-5 # 구조화용 모델 (미지정 시 CLI 기본 모델)
+max_videos_per_channel: 1000 # 채널/재생목록 통째 처리 시 최대 영상 수
+concurrency: 4               # 동시 처리 영상 수 (높이면 빠르지만 봇 차단·사용량 한도 위험)
+cookies_from_browser: null   # 봇 차단 시: chrome | edge | firefox
+port: 8710

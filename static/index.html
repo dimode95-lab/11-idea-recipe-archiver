@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>레시피 아카이버</title>
+<style>
+  :root{
+    --bg:#F4F6F1; --panel:#FFFFFF; --ink:#222B20; --sub:#6C7566;
+    --line:#DDE3D8; --accent:#BE4128; --accent-ink:#8F2F1C;
+    --ok:#3E7A3E; --skip:#8A8F86; --fail:#B0362B; --est:#8A6D1F;
+    --mono:ui-monospace,'Cascadia Mono',Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.55 -apple-system,'Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:28px 16px 60px}
+  header h1{font-size:26px;margin:0;letter-spacing:-.02em}
+  header h1 .mark{color:var(--accent)}
+  header p{margin:6px 0 0;color:var(--sub);font-size:13.5px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;margin-top:18px}
+  .row{display:flex;gap:8px}
+  input[type=url]{flex:1;min-width:0;padding:11px 12px;font-size:15px;border:1px solid var(--line);
+    border-radius:8px;background:#FBFCFA;color:var(--ink)}
+  input[type=url]:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
+  button{padding:11px 18px;font-size:15px;font-weight:600;border:0;border-radius:8px;cursor:pointer}
+  button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+  #go{background:var(--accent);color:#fff}
+  #go:disabled{background:#C9CFC4;cursor:default}
+  #cancel{background:transparent;color:var(--fail);border:1px solid var(--line);display:none}
+  .hint{font-size:12.5px;color:var(--sub);margin-top:8px}
+  #envline{font-size:12.5px;margin-top:10px;color:var(--sub)}
+  #envline .chip{display:inline-block;border:1px solid var(--line);border-radius:20px;
+    padding:1px 9px;margin-right:6px;background:#FBFCFA;font-family:var(--mono);font-size:11.5px}
+  #envline .chip.warn{color:var(--est);border-color:#D9C98F;background:#FBF6E6}
+  #err{display:none;margin-top:12px;color:var(--fail);font-size:14px;background:#FBEEEC;
+    border:1px solid #E7C4BE;border-radius:8px;padding:10px 12px}
+  /* 진행 */
+  #progress{display:none}
+  .gauge{height:10px;background:#E7EBE2;border-radius:6px;overflow:hidden;margin-top:10px}
+  .gauge>div{height:100%;width:0;background:var(--accent);transition:width .4s}
+  #ptext{display:flex;justify-content:space-between;font-size:13.5px;color:var(--sub);margin-top:8px;gap:10px}
+  #pcur{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  /* 결과 */
+  #results{display:none}
+  .rlist{list-style:none;margin:10px 0 0;padding:0}
+  .rlist li{display:flex;gap:12px;align-items:flex-start;padding:11px 2px;border-top:1px solid var(--line)}
+  .rlist li:first-child{border-top:0}
+  .stamp{flex:0 0 auto;font-size:11px;font-weight:700;letter-spacing:.06em;font-family:var(--mono);
+    border:1.5px solid currentColor;border-radius:4px;padding:2px 7px;transform:rotate(-2deg);margin-top:2px}
+  .stamp.ok{color:var(--ok)} .stamp.skipped{color:var(--skip)}
+  .stamp.failed{color:var(--fail)} .stamp.plain{color:var(--est)}
+  .rmain{min-width:0}
+  .rtitle{font-weight:600;font-size:14.5px;word-break:break-all}
+  .rsub{font-size:12.5px;color:var(--sub);margin-top:2px;word-break:break-all}
+  .rsub code{font-family:var(--mono);font-size:11.5px;background:#F1F4EE;border-radius:4px;padding:1px 5px}
+  #summary{font-size:13.5px;color:var(--sub);margin-top:4px}
+  footer{margin-top:26px;font-size:12px;color:var(--sub)}
+  @media (max-width:480px){ .row{flex-direction:column} #go{width:100%} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>레시피 아카이버 <span class="mark">↓md</span></h1>
+    <p>유튜브 요리 영상·재생목록·채널을 나만의 마크다운 레시피북으로 보존합니다.</p>
+  </header>
+
+  <section class="card">
+    <div class="row">
+      <input id="url" type="url" placeholder="https://www.youtube.com/... (영상 · 재생목록 · 채널)" autocomplete="off">
+      <button id="go">아카이브</button>
+      <button id="cancel">중단</button>
+    </div>
+    <div class="hint">이미 저장된 영상은 자동으로 건너뜁니다 — 같은 채널을 다시 넣으면 새 영상만 처리돼요.</div>
+    <div id="envline"></div>
+    <div id="err" role="alert"></div>
+  </section>
+
+  <section class="card" id="progress">
+    <strong id="ptitle" style="font-size:14.5px">처리 중…</strong>
+    <div class="gauge"><div id="bar"></div></div>
+    <div id="ptext"><span id="pcount">0 / 0</span><span id="pcur"></span></div>
+  </section>
+
+  <section class="card" id="results">
+    <strong style="font-size:15px">결과</strong>
+    <div id="summary"></div>
+    <ul class="rlist" id="rlist"></ul>
+  </section>
+
+  <footer>저장 위치: <code id="outdir" style="font-family:var(--mono)"></code></footer>
+</div>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var jobId=null, timer=null;
+  var esc=function(s){var d=document.createElement('div');d.textContent=String(s==null?'':s);return d.innerHTML};
+
+  fetch('/api/status').then(function(r){return r.json()}).then(function(s){
+    $('outdir').textContent=s.output_dir;
+    var chips='<span class="chip">구조화: '+esc(s.claude_mode)+'</span>';
+    if(s.claude_mode==='cli' && !s.claude_cli)
+      chips+='<span class="chip warn">claude CLI 미감지 — 자막 원문으로 폴백됩니다</span>';
+    if(s.fake) chips+='<span class="chip warn">FAKE 데이터 모드</span>';
+    $('envline').innerHTML=chips;
+  }).catch(function(){});
+
+  function setBusy(b){ $('go').disabled=b; $('cancel').style.display=b?'':'none'; }
+  function showErr(m){ var e=$('err'); e.textContent=m; e.style.display='block'; }
+
+  $('go').addEventListener('click', start);
+  $('url').addEventListener('keydown', function(e){ if(e.key==='Enter') start(); });
+  $('cancel').addEventListener('click', function(){
+    if(jobId) fetch('/api/jobs/'+jobId+'/cancel',{method:'POST'});
+  });
+
+  function start(){
+    var url=$('url').value.trim();
+    $('err').style.display='none';
+    if(!url){ showErr('링크를 입력하세요.'); return; }
+    setBusy(true);
+    $('results').style.display='none'; $('rlist').innerHTML='';
+    fetch('/api/jobs',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({url:url})})
+      .then(function(r){ return r.json().then(function(j){ return {ok:r.ok, j:j}; }); })
+      .then(function(x){
+        if(!x.ok){ setBusy(false); showErr(x.j.detail||'요청 실패'); return; }
+        jobId=x.j.job_id;
+        $('progress').style.display='block';
+        $('ptitle').textContent=({video:'영상 1개',playlist:'재생목록',channel:'채널'})[x.j.kind]+' 처리 중…';
+        timer=setInterval(poll, 700);
+      })
+      .catch(function(){ setBusy(false); showErr('서버에 연결할 수 없습니다.'); });
+  }
+
+  function poll(){
+    fetch('/api/jobs/'+jobId).then(function(r){return r.json()}).then(function(s){
+      var pct=s.total? Math.round(100*s.done/s.total):0;
+      $('bar').style.width=pct+'%';
+      $('pcount').textContent=s.done+' / '+s.total;
+      $('pcur').textContent=s.current||'';
+      if(s.status==='running'||s.status==='pending') return;
+      clearInterval(timer); timer=null; setBusy(false);
+      $('progress').style.display='none';
+      if(s.status==='error'){ showErr(s.error||'작업 실패'); return; }
+      render(s);
+    }).catch(function(){});
+  }
+
+  function render(s){
+    var n={ok:0,skipped:0,failed:0};
+    var html=s.results.map(function(r){
+      n[r.status]=(n[r.status]||0)+1;
+      var cls=r.status, label={ok:'저장',skipped:'스킵',failed:'실패'}[r.status]||r.status;
+      if(r.status==='ok' && r.structured===false){ cls='plain'; label='원문만'; }
+      var sub=r.status==='ok' ? '<code>'+esc(r.path)+'</code>'+(r.reason?' · '+esc(r.reason):'')
+                              : esc(r.reason||'');
+      return '<li><span class="stamp '+cls+'">'+label+'</span>'
+        +'<div class="rmain"><div class="rtitle">'+esc(r.title)+'</div>'
+        +'<div class="rsub">'+sub+'</div></div></li>';
+    }).join('');
+    $('rlist').innerHTML=html;
+    $('summary').textContent=(s.status==='cancelled'?'중단됨 — ':'')
+      +'저장 '+(n.ok||0)+' · 스킵 '+(n.skipped||0)+' · 실패 '+(n.failed||0);
+    $('results').style.display='block';
+  }
+})();
+</script>
+</body>
+</html>
